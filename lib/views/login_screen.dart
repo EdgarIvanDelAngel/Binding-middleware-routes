@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
-import '../providers/app_providers.dart';
-import 'student_list_screen.dart';
+import '../controllers/login_controller.dart';
+import '../routes/app_routes.dart';
 
 // ---------------------------------------------------------
 // 1. PANTALLA DE LOGIN SIMULADO
@@ -18,7 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController(text: '123456');
 
   Future<void> _handleLogin() async {
-    final loginController = AppProviders.loginControllerOf(context);
+    final loginController = Get.find<LoginController>();
 
     final success = await loginController.login(
       email: _emailController.text,
@@ -39,16 +40,8 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
-    final sessionEmail =
-        loginController.session?.email ?? _emailController.text.trim();
-
-    // Navegación a la lista de estudiantes pasando datos por constructor
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => StudentListScreen(teacherEmail: sessionEmail),
-      ),
-    );
+    // Navegación mediante ruta nombrada reemplazando el login para evitar volver atrás sin cerrar sesión
+    Get.offNamed(AppRoutes.dashboard);
   }
 
   @override
@@ -60,11 +53,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final loginController = AppProviders.loginControllerOf(context);
-
-    return ListenableBuilder(
-      listenable: loginController,
-      builder: (context, _) {
+    return GetBuilder<LoginController>(
+      builder: (loginController) {
         final isLoading = loginController.isLoading;
 
         return Scaffold(

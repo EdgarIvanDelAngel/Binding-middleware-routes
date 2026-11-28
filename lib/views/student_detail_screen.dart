@@ -1,155 +1,174 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import '../controllers/attendance_controller.dart';
 import '../models/student.dart';
-import '../providers/app_providers.dart';
 
 // ---------------------------------------------------------
-// 3. DETALLE DEL ESTUDIANTE
+// 4. DETALLE DEL ESTUDIANTE
 // ---------------------------------------------------------
-class StudentDetailScreen extends StatefulWidget {
-  final Student student;
+class StudentDetailScreen extends StatelessWidget {
+  final Student? student;
+  final String? studentId;
   final ValueChanged<bool>? onAttendanceChanged;
 
   const StudentDetailScreen({
     super.key,
-    required this.student,
+    this.student,
+    this.studentId,
     this.onAttendanceChanged,
   });
 
-  @override
-  State<StudentDetailScreen> createState() => _StudentDetailScreenState();
-}
-
-class _StudentDetailScreenState extends State<StudentDetailScreen> {
-  late bool _currentAttendance;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentAttendance = widget.student.isPresent;
+  String _resolveStudentId(AttendanceController controller) {
+    if (studentId != null && studentId!.trim().isNotEmpty) {
+      return studentId!.trim();
+    }
+    if (student != null) {
+      return student!.id;
+    }
+    final paramId = Get.parameters['id'];
+    if (paramId != null && paramId.trim().isNotEmpty) {
+      return paramId.trim();
+    }
+    final args = Get.arguments;
+    if (args is String && args.trim().isNotEmpty) {
+      return args.trim();
+    }
+    if (args is Student) {
+      return args.id;
+    }
+    if (args is Map && args['id'] != null) {
+      return args['id'].toString();
+    }
+    return controller.selectedStudentId ??
+        (controller.students.isNotEmpty ? controller.students.first.id : '1');
   }
 
-  void _updateAttendance(bool value) {
-    setState(() {
-      _currentAttendance = value;
-    });
-    // Delega la actualización en el controlador provisto y notifica al callback si existe
-    final controller = AppProviders.attendanceControllerOf(context);
-    controller.updateAttendance(widget.student.id, value);
-    widget.onAttendanceChanged?.call(value);
+  void _updateAttendance(
+    AttendanceController controller,
+    String targetId,
+    bool value,
+  ) {
+    controller.updateAttendance(targetId, value);
+    onAttendanceChanged?.call(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final controller = AppProviders.attendanceControllerOf(context);
-    final currentStudent = controller.getStudentById(widget.student.id);
+    return GetBuilder<AttendanceController>(
+      builder: (controller) {
+        final resolvedId = _resolveStudentId(controller);
+        final currentStudent = controller.getStudentById(resolvedId);
+        final currentAttendance = currentStudent.isPresent;
 
-    return PopScope(
-      canPop: true,
-      onPopInvokedWithResult: (didPop, result) {
-        // Asegura que al salir el estado final quede registrado en el repositorio temporal
-        controller.updateAttendance(widget.student.id, _currentAttendance);
-        widget.onAttendanceChanged?.call(_currentAttendance);
-      },
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Detalle del Alumno'),
-        ),
-        body: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24.0),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Card(
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      CircleAvatar(
-                        radius: 44,
-                        backgroundColor: _currentAttendance
-                            ? Colors.green.shade100
-                            : Colors.red.shade100,
-                        child: Icon(
-                          Icons.person,
-                          size: 54,
-                          color: _currentAttendance
-                              ? Colors.green.shade800
-                              : Colors.red.shade800,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        currentStudent.name,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        currentStudent.formattedEnrollmentId,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: Colors.grey.shade600,
-                            ),
-                      ),
-                      const Divider(height: 32),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            _currentAttendance ? 'Presente' : 'Ausente',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                              color: _currentAttendance
-                                  ? Colors.green.shade700
-                                  : Colors.red.shade700,
-                            ),
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('Detalle del Alumno'),
+          ),
+          body: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 400),
+                child: Card(
+                  elevation: 2,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(24.0),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 44,
+                          backgroundColor: currentAttendance
+                              ? Colors.green.shade100
+                              : Colors.red.shade100,
+                          child: Icon(
+                            Icons.person,
+                            size: 54,
+                            color: currentAttendance
+                                ? Colors.green.shade800
+                                : Colors.red.shade800,
                           ),
-                          Switch(
-                            value: _currentAttendance,
-                            activeThumbColor: Colors.green,
-                            onChanged: _updateAttendance,
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          currentStudent.name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: OutlinedButton.icon(
-                          onPressed: () =>
-                              _updateAttendance(!_currentAttendance),
-                          icon: const Icon(Icons.swap_horiz),
-                          label: const Text('Alternar Asistencia'),
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 44,
-                        child: FilledButton(
-                          onPressed: () {
-                            Navigator.pop(context, _currentAttendance);
-                          },
-                          child: const Text('Guardar y Volver'),
+                        const SizedBox(height: 4),
+                        Text(
+                          currentStudent.formattedEnrollmentId,
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: Colors.grey.shade600,
+                                  ),
                         ),
-                      ),
-                    ],
+                        const Divider(height: 32),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              currentStudent.attendanceLabel,
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: currentAttendance
+                                    ? Colors.green.shade700
+                                    : Colors.red.shade700,
+                              ),
+                            ),
+                            Switch(
+                              value: currentAttendance,
+                              activeThumbColor: Colors.green,
+                              onChanged: (value) => _updateAttendance(
+                                controller,
+                                currentStudent.id,
+                                value,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _updateAttendance(
+                              controller,
+                              currentStudent.id,
+                              !currentAttendance,
+                            ),
+                            icon: const Icon(Icons.swap_horiz),
+                            label: const Text('Alternar Asistencia'),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 44,
+                          child: FilledButton(
+                            onPressed: () {
+                              Get.back(result: currentAttendance);
+                            },
+                            child: const Text('Guardar y Volver'),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

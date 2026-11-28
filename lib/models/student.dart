@@ -16,10 +16,28 @@ enum AttendanceStatus {
       isPresent ? AttendanceStatus.present : AttendanceStatus.absent;
 }
 
+/// Filtro de dominio para el estado de asistencia en listados.
+enum AttendanceFilter {
+  all,
+  present,
+  absent;
+
+  String get label {
+    switch (this) {
+      case AttendanceFilter.all:
+        return 'Todos';
+      case AttendanceFilter.present:
+        return 'Presentes';
+      case AttendanceFilter.absent:
+        return 'Ausentes';
+    }
+  }
+}
+
 /// Modelo de dominio enriquecido (Modelo Gordo) para Estudiante.
 ///
 /// Concentra la información del estudiante, su estado de asistencia,
-/// las validaciones de integridad y los comportamientos de negocio.
+/// las validaciones de integridad, filtros de búsqueda y comportamientos de negocio.
 class Student {
   final String id;
   final String name;
@@ -38,7 +56,8 @@ class Student {
     final trimmed = rawId.trim();
     if (trimmed.isEmpty) {
       throw ArgumentError(
-          'El identificador del estudiante no puede estar vacío.');
+        'El identificador del estudiante no puede estar vacío.',
+      );
     }
     return trimmed;
   }
@@ -99,6 +118,34 @@ class Student {
 
   /// Verifica si el estudiante coincide con el identificador proporcionado.
   bool hasId(String candidateId) => id == candidateId.trim();
+
+  /// Regla de negocio: verifica si el estudiante coincide con un término de búsqueda
+  /// por nombre o por identificador (incluyendo búsqueda con prefijo '#').
+  bool matchesQuery(String rawQuery) {
+    final query = rawQuery.trim().toLowerCase();
+    if (query.isEmpty) return true;
+
+    final normalizedIdQuery =
+        query.startsWith('#') ? query.substring(1).trim() : query;
+
+    final matchesName = name.toLowerCase().contains(query);
+    final matchesId = normalizedIdQuery.isNotEmpty &&
+        id.toLowerCase().contains(normalizedIdQuery);
+
+    return matchesName || matchesId;
+  }
+
+  /// Regla de negocio: verifica si el estudiante cumple con el filtro de asistencia.
+  bool matchesFilter(AttendanceFilter filter) {
+    switch (filter) {
+      case AttendanceFilter.all:
+        return true;
+      case AttendanceFilter.present:
+        return isPresent;
+      case AttendanceFilter.absent:
+        return !isPresent;
+    }
+  }
 
   /// Crea una copia independiente del estudiante preservando sus reglas de dominio.
   Student copyWith({

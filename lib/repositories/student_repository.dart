@@ -15,6 +15,9 @@ abstract class StudentRepository {
   /// Actualiza y guarda temporalmente el estado de asistencia de un estudiante.
   Student updateAttendance(String studentId, bool isPresent);
 
+  /// Actualiza y guarda temporalmente el estado de asistencia de todos los estudiantes.
+  List<Student> updateAllAttendance(bool isPresent);
+
   /// Recupera la lista actual con todos los cambios guardados temporalmente.
   List<Student> getTemporaryChanges();
 
@@ -82,6 +85,15 @@ class InMemoryStudentRepository implements StudentRepository {
     student.updateAttendance(isPresent);
     _temporaryChanges[student.id] = student.isPresent;
     return student;
+  }
+
+  @override
+  List<Student> updateAllAttendance(bool isPresent) {
+    for (final student in _students) {
+      student.updateAttendance(isPresent);
+      _temporaryChanges[student.id] = student.isPresent;
+    }
+    return List<Student>.unmodifiable(_students);
   }
 
   @override

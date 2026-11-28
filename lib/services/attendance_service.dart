@@ -1,3 +1,4 @@
+import '../models/attendance_summary.dart';
 import '../models/student.dart';
 import '../models/teacher_session.dart';
 import '../repositories/student_repository.dart';
@@ -17,15 +18,24 @@ class AttendanceServiceException implements Exception {
 }
 
 /// Capa de servicio que coordina las operaciones de estudiantes,
-/// registro de asistencia, sesión simulada y comunicación con repositorios.
+/// registro de asistencia individual y grupal, filtrado, sesión simulada
+/// y comunicación con repositorios.
 class AttendanceService {
   final StudentRepository _repository;
   final Duration loginDelay;
+  TeacherSession? _currentSession;
 
   AttendanceService({
     required StudentRepository repository,
     this.loginDelay = const Duration(seconds: 1),
   }) : _repository = repository;
+
+  /// Sesión activa del docente, si existe.
+  TeacherSession? get currentSession => _currentSession;
+
+  /// Indica si existe una sesión simulada válida y activa.
+  bool get isAuthenticated =>
+      _currentSession != null && _currentSession!.isAuthenticated;
 
   /// Coordina el inicio de sesión simulado validando las reglas en el modelo de dominio.
   Future<TeacherSession> signIn({
@@ -42,6 +52,7 @@ class AttendanceService {
         await Future.delayed(loginDelay);
       }
 
+      _currentSession = session;
       return session;
     } on FormatException catch (error) {
       throw AttendanceServiceException(
@@ -54,6 +65,11 @@ class AttendanceService {
         message: 'No fue posible iniciar sesión en este momento.',
       );
     }
+  }
+
+  /// Cierra la sesión simulada actual y limpia el estado de autenticación.
+  void signOut() {
+    _currentSession = null;
   }
 
   /// Obtiene la lista de estudiantes conservando los cambios guardados temporalmente.
@@ -126,5 +142,37 @@ class AttendanceService {
       studentId: student.id,
       isPresent: nextStatus,
     );
+  }
+
+  /// Registra grupalmente la asistencia de todos los estudiantes (presentes o ausentes).
+  List<Student> registerBulkAttendance({required bool isPresent}) {
+    try {
+      return _repository.updateAllAttendance(isPresent);
+    } catch (_) {
+      throw const AttendanceServiceException(
+        title: 'Error en registro grupal',
+        message: 'No se pudo aplicar el cambio grupal de asistencia.',
+      );
+    }
+  }
+
+  /// Filtra y busca estudiantes sin alterar los datos originales del repositorio.
+  List<Student> filterStudents({
+    String query = '',
+    AttendanceFilter filter = AttendanceFilter.all,
+  }) {
+    final source = getCachedStudents();
+    return source
+        .where(
+          (student) =>
+              student.matchesFilter(filter) && student.matchesQuery(query),
+        )
+        .toList(growable: false);
+  }
+
+  /// Calcula el resumen estadístico de asistencia a partir de los datos reales del repositorio.
+  AttendanceSummary getAttendanceSummary() {
+    final students = getCachedStudents();
+    return AttendanceSummary.fromStudents(students);
   }
 }

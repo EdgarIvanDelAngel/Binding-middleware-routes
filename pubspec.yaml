@@ -1,5 +1,5 @@
 name: pantallas_navegacion
-description: "Pantallas, navegacion, estado y ciclo de vida"
+description: "Binding, Middleware y Routes"
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -9,6 +9,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  get: ^4.6.6
 
 dev_dependencies:
   flutter_test:
